@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "deepseek/deepseek-v4-1-flash",
+  "share": "disabled",
+  "autoupdate": false,
+  "instructions": [],
+  "plugin": [],
+  "mcp": {},
+  "permission": {
+    "edit": "allow",
+    "bash": "deny",
+    "webfetch": "deny",
+    "external_directory": "deny"
+  }
+}

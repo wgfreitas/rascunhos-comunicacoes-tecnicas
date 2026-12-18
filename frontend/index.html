@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Padronização de Comunicações Técnicas — Operações de TI</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="cabecalho">
+      <div class="cabecalho__conteudo">
+        <h1 class="cabecalho__titulo">Padronização de Comunicações Técnicas — Operações de TI</h1>
+        <p class="cabecalho__subtitulo">
+          Aplicação local para composição e exportação de rascunhos padronizados (TXT, Markdown, HTML e PDF)
+        </p>
+      </div>
+    </header>
+
+    <main class="painel-duas-colunas" id="conteudo-principal">
+      <section class="cartao" id="coluna-formulario" aria-label="Formulário da comunicação">
+        <h2 class="cartao__titulo">1. Dados da Comunicação</h2>
+        <p class="texto-auxiliar">
+          Casca inicial pronta (INF-UI). Os seis campos do formulário e seus controles serão montados na tarefa UI-LAY.
+        </p>
+      </section>
+
+      <div class="coluna-empilhada" id="coluna-resultado">
+        <section class="cartao" id="painel-previa" aria-label="Pré-visualização do rascunho">
+          <h2 class="cartao__titulo">2. Rascunho Gerado</h2>
+          <p class="texto-auxiliar" id="previa-vazia">
+            Preencha os campos à esquerda e gere um rascunho para visualizar o assunto e o corpo aqui.
+          </p>
+        </section>
+
+        <section class="cartao" id="painel-exportacao" aria-label="Exportação do arquivo">
+          <h2 class="cartao__titulo">3. Exportação do Arquivo</h2>
+          <p class="texto-auxiliar">
+            Os seletores de formato (TXT, Markdown, HTML e PDF) e o botão de download serão montados na tarefa UI-LAY.
+          </p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="/integracao.js"></script>
+</body>
+</html>

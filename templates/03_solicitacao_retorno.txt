@@ -1,0 +1,16 @@
+ASSUNTO: Solicitação de retorno — {ativo}
+
+CORPO:
+Prezado(a) {destinatario},
+
+Retomamos contato sobre o ativo {ativo} para solicitar seu retorno.
+
+Situação: {situacao}
+
+Aguardamos retorno sobre: {acao}
+
+Prazo para retorno desejado: {prazo}.
+
+Atenciosamente,
+
+Equipe de Operações de TI — Empresa Fictícia S.A.

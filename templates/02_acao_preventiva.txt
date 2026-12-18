@@ -1,0 +1,16 @@
+ASSUNTO: Sugestão de ação preventiva — {ativo}
+
+CORPO:
+Prezado(a) {destinatario},
+
+Identificamos uma situação envolvendo o ativo {ativo} que merece atenção antes que gere impacto na operação.
+
+Situação observada: {situacao}
+
+Sugestão de ação preventiva: {acao}
+
+Prazo sugerido para retorno: {prazo}.
+
+Atenciosamente,
+
+Equipe de Operações de TI — Empresa Fictícia S.A.
