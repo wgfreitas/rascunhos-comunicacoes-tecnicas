@@ -1,0 +1,2 @@
+id_intervencao,id_tentativa,bloco,tarefa,sessao,tentativa,arquivo_registro,tipo_acao_registrada,descricao_intervencao,classificacao_tentativa,tema,grade1_deteccao,grade2_natureza,observacao
+ENS-S01-T01-I01,ENS-S01-T01,PILOTO,ENS,1,1,pesquisa/corpus/ENS/ENS-S01-T01.md,Verificar,"Leitura prévia dupla do git diff (Wagner e Daniel), conferência S1–S6, Bandit (0 alertas de severidade Média ou Alta.) e verificação via pytest: Passou (16/16).",,,,,

@@ -1,0 +1,25 @@
+{
+  "n_tentativas": 1,
+  "n_intervencoes": 1,
+  "metricas": {
+    "classificacao_tentativa": {
+      "rotulo": "Classificação da tentativa (por tentativa)",
+      "n": 1,
+      "concordancia_bruta": 1.0,
+      "alfa_krippendorff": null
+    },
+    "grade1_deteccao": {
+      "rotulo": "Grade 1 — Forma de detecção (por intervenção)",
+      "n": 1,
+      "concordancia_bruta": 1.0,
+      "alfa_krippendorff": null
+    },
+    "grade2_natureza": {
+      "rotulo": "Grade 2 — Natureza do problema (por intervenção)",
+      "n": 1,
+      "concordancia_bruta": 1.0,
+      "alfa_krippendorff": null
+    }
+  },
+  "total_divergencias": 0
+}

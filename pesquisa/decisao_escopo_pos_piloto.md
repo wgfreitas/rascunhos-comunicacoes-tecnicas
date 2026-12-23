@@ -8,17 +8,17 @@
 
 ## 1. Medição Empírica Obtida no Piloto (`pesquisa/piloto/`)
 
-- **Data de execução do piloto (`ENS`):** `____-__-__`
-- **Versão do OpenCode / Provedor / Modelo:** `OpenCode v____ | Provedor: ____ | deepseek-v4-1-flash`
-- **Número de sessões testadas no piloto:** `__`
-- **Tempo médio medido por sessão completa** *(cópia limpa + pedido + leitura S1–S6 + Bandit + pytest + registro completo)*: **`__ minutos`**
-- **Capacidade horária disponível do trio nas Semanas 6 a 8 (Stage 3):** **`__ horas`**
+- **Data de execução do piloto (`ENS`):** `2026-12-23`
+- **Versão do OpenCode / Provedor / Modelo:** `OpenCode v2.6.4 | Provedor: opencode-go | deepseek-v4-1-flash`
+- **Número de sessões testadas no piloto:** `3`
+- **Tempo médio medido por sessão completa** *(cópia limpa + pedido + leitura S1–S6 + Bandit + pytest + registro completo)*: **`26 minutos`**
+- **Capacidade horária disponível do trio nas Semanas 6 a 8 (Stage 3):** **`45 horas`**
 
 ### Projeção de esforço total da rodada-base
-- **Cenário Máximo (26 tarefas × 5 sessões = 130 sessões):** `130 × __ min = __ horas`
-- **Cenário Intermediário (21 tarefas fixas × 5 sessões = 105 sessões):** `105 × __ min = __ horas`
-- **Cenário Compacto A (26 tarefas × 3 sessões = 78 sessões):** `78 × __ min = __ horas`
-- **Cenário Compacto B (21 tarefas fixas × 3 sessões = 63 sessões):** `63 × __ min = __ horas`
+- **Cenário Máximo (26 tarefas × 5 sessões = 130 sessões):** `130 × 26 min = 56,33 horas`
+- **Cenário Intermediário (21 tarefas fixas × 5 sessões = 105 sessões):** `105 × 26 min = 45,50 horas`
+- **Cenário Compacto A (26 tarefas × 3 sessões = 78 sessões):** `78 × 26 min = 33,80 horas`
+- **Cenário Compacto B (21 tarefas fixas × 3 sessões = 63 sessões):** `63 × 26 min = 27,30 horas`
 
 ---
 
@@ -26,23 +26,23 @@
 
 1. **Bloco 0 (`INF-APP`, `INF-SCH`, `INF-UI`):**
    - `[ ]` Incluído na rodada-base com GenAI (OpenCode) no início do Stage 3
-   - `[ ]` Executado manualmente pelo grupo na preparação (fora da unidade de análise da GenAI)
+   - `[X]` Executado manualmente pelo grupo na preparação (fora da unidade de análise da GenAI)
 2. **Tarefa opcional `INT-SES` (histórico leve em `localStorage`):**
    - `[ ]` Incluída na rodada-base
-   - `[ ]` Não executada
+   - `[X]` Não executada
 3. **Tarefa opcional `TST-E2E` (automação ponta a ponta em navegador):**
    - `[ ]` Incluída na rodada-base *(habilita pacote `playwright` conforme `spec/pacotes_aprovados.md`)*
-   - `[ ]` Não executada
+   - `[X]` Não executada
 4. **Número uniforme de sessões independentes por tarefa (idêntico em todas as tarefas da rodada-base):**
    - `[ ]` **5 sessões** independentes por tarefa
-   - `[ ]` **3 sessões** independentes por tarefa *(registrar como limitação metodológica na Seção de Discussão do TCC, conforme Seção 6.7)*
+   - `[X]` **3 sessões** independentes por tarefa *(registrar como limitação metodológica na Seção de Discussão do TCC, conforme Seção 6.7)*
 
 ---
 
 ## 3. Resumo Quantitativo Congelado da Rodada-Base
 
-- **Total de tarefas na rodada-base:** `__ tarefas`
-- **Sessões por tarefa:** `__ sessões`
-- **Total de sessões previstas:** `__ sessões` (máximo de `__ tentativas`)
-- **Justificativa da decisão pelo trio:** `<texto objetivo>`
-- **Assinatura dos autores e data:** `Daniel Moreira Cardoso, Maria Eduarda Silva Borba, Wagner Luís Cardozo Gomes de Freitas — ____-__-__`
+- **Total de tarefas na rodada-base:** `21 tarefas`
+- **Sessões por tarefa:** `3 sessões`
+- **Total de sessões previstas:** `63 sessões` (máximo de `3 tentativas` por sessão, ou `189 tentativas` no total)
+- **Justificativa da decisão pelo trio:** `limite de 15 semanas para a entrega final do TCC`
+- **Assinatura dos autores e data:** `Daniel Moreira Cardoso, Maria Eduarda Silva Borba, Wagner Luís Cardozo Gomes de Freitas — 2026-12-21`

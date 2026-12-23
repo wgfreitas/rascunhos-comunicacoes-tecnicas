@@ -214,7 +214,7 @@ def consolidar(
     arq_dataset_saida.parent.mkdir(parents=True, exist_ok=True)
     colunas_ds = list(consolidados[0].keys()) if consolidados else []
     with arq_dataset_saida.open("w", encoding="utf-8", newline="") as saida_csv:
-        escritor = csv.DictWriter(saida_csv, fieldnames=colunas_ds)
+        escritor = csv.DictWriter(saida_csv, fieldnames=colunas_ds, lineterminator="\n")
         escritor.writeheader()
         escritor.writerows(consolidados)
 

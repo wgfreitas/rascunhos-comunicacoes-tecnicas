@@ -297,7 +297,7 @@ def gerar_relatorio(
         "justificativa_arbitragem",
     ]
     with arq_divergencias.open("w", encoding="utf-8", newline="") as saida:
-        escritor = csv.DictWriter(saida, fieldnames=colunas_saida)
+        escritor = csv.DictWriter(saida, fieldnames=colunas_saida, lineterminator="\n")
         escritor.writeheader()
         escritor.writerows(divergencias)
 

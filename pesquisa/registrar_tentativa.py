@@ -2,6 +2,8 @@
 (e no Piloto do Stage 2) preservando a leitura prévia humana dupla (Critérios S1–S6)
 antes de qualquer execução de código gerado.
 
+Compatível com os esquemas de exportação JSON do OpenCode v2.6+ (e v1.x).
+
 Fluxo operacional:
   Etapa 1 — Logo após a resposta do OpenCode na cópia limpa (NÃO executa código gerado):
       python pesquisa/registrar_tentativa.py capturar \
@@ -15,6 +17,9 @@ Fluxo operacional:
       python pesquisa/registrar_tentativa.py finalizar \
           --id NOR-S01-T01 \
           --copia ../sessoes_opencode/NOR-S01
+
+  Reprocessar transcrição/metadados a partir do JSON bruto já salvo (sem perder revisão/testes):
+      python pesquisa/registrar_tentativa.py reprocessar --id ENS-S01-T01
 
   Consulta de andamento do corpus:
       python pesquisa/registrar_tentativa.py listar
@@ -345,6 +350,15 @@ def converter_timestamp(valor: Any) -> datetime | None:
     return None
 
 
+def _normalizar_versao_opencode(versao_bruta: str) -> str:
+    limpa = re.sub(r"^\s*opencode(?:\s+cli)?[\s:—-]*", "", versao_bruta or "", flags=re.IGNORECASE).strip()
+    if not limpa:
+        return ""
+    if limpa[0].isdigit():
+        return f"v{limpa}"
+    return limpa
+
+
 def obter_versao_opencode_cli() -> str:
     opencode_bin = shutil.which("opencode")
     if not opencode_bin:
@@ -356,7 +370,33 @@ def obter_versao_opencode_cli() -> str:
         check=False,
     )
     saida = (res.stdout or res.stderr or "").strip().splitlines()
-    return saida[0].strip() if saida else "Não identificada"
+    if not saida:
+        return "Não identificada"
+    return _normalizar_versao_opencode(saida[0]) or saida[0].strip()
+
+
+def _extrair_diretorio_item_sessao(item: dict[str, Any]) -> str:
+    """Extrai o diretório associado a uma sessão tanto no OpenCode v2.6+ quanto no v1.x."""
+    candidatos: list[Any] = [
+        item.get("directory"),
+        item.get("cwd"),
+    ]
+    loc = item.get("location")
+    if isinstance(loc, dict):
+        candidatos.append(loc.get("directory"))
+        candidatos.append(loc.get("cwd"))
+    info = item.get("info")
+    if isinstance(info, dict):
+        candidatos.append(info.get("directory"))
+        candidatos.append(info.get("cwd"))
+        info_loc = info.get("location")
+        if isinstance(info_loc, dict):
+            candidatos.append(info_loc.get("directory"))
+            candidatos.append(info_loc.get("cwd"))
+    for c in candidatos:
+        if isinstance(c, str) and c.strip():
+            return c.strip()
+    return ""
 
 
 def exportar_sessao_opencode(
@@ -380,17 +420,40 @@ def exportar_sessao_opencode(
         )
         if res_list.returncode == 0 and res_list.stdout.strip():
             try:
-                lista = json.loads(res_list.stdout)
-                if isinstance(lista, list) and lista:
+                bruto = json.loads(res_list.stdout)
+                lista: list[Any] = []
+                if isinstance(bruto, list):
+                    lista = bruto
+                elif isinstance(bruto, dict):
+                    for chave_lista in ("sessions", "items", "data"):
+                        if isinstance(bruto.get(chave_lista), list):
+                            lista = bruto[chave_lista]
+                            break
+
+                if lista:
                     alvo_str = str(copia_trabalho.resolve())
-                    filtradas = [
-                        item
-                        for item in lista
-                        if isinstance(item, dict)
-                        and str(item.get("directory") or item.get("cwd") or "") == alvo_str
-                    ]
-                    escolhida = filtradas[0] if filtradas else lista[0]
-                    sid = str(escolhida.get("id") or escolhida.get("sessionID") or "").strip()
+                    filtradas: list[dict[str, Any]] = []
+                    for item in lista:
+                        if not isinstance(item, dict):
+                            continue
+                        dir_item = _extrair_diretorio_item_sessao(item)
+                        if not dir_item:
+                            continue
+                        try:
+                            dir_norm = str(Path(dir_item).resolve())
+                        except OSError:
+                            dir_norm = dir_item
+                        if dir_norm == alvo_str or dir_item == alvo_str:
+                            filtradas.append(item)
+
+                    escolhida = filtradas[0] if filtradas else (lista[0] if isinstance(lista[0], dict) else {})
+                    info_esc = escolhida.get("info") if isinstance(escolhida.get("info"), dict) else {}
+                    sid = str(
+                        escolhida.get("id")
+                        or escolhida.get("sessionID")
+                        or info_esc.get("id")
+                        or ""
+                    ).strip()
             except json.JSONDecodeError:
                 sid = None
 
@@ -414,27 +477,169 @@ def exportar_sessao_opencode(
     return destino_json_bruto
 
 
-def _formatar_parte_mensagem(parte: dict[str, Any]) -> str:
-    tipo = str(parte.get("type") or "")
+def _extrair_provedor_e_modelo(container: dict[str, Any]) -> tuple[str, str]:
+    """Extrai (provedor, modelo) de objetos de mensagem ou de sessão (OpenCode v2.6+ e v1.x)."""
+    provedor = ""
+    modelo = ""
+
+    mod_obj = container.get("model")
+    if isinstance(mod_obj, dict):
+        provedor = str(mod_obj.get("providerID") or mod_obj.get("provider") or "").strip()
+        modelo = str(
+            mod_obj.get("id") or mod_obj.get("modelID") or mod_obj.get("model") or mod_obj.get("name") or ""
+        ).strip()
+    elif isinstance(mod_obj, str) and mod_obj.strip():
+        texto_mod = mod_obj.strip()
+        if "/" in texto_mod and not container.get("providerID"):
+            p_cand, m_cand = texto_mod.split("/", 1)
+            provedor = p_cand.strip()
+            modelo = m_cand.strip()
+        else:
+            modelo = texto_mod
+
+    if not provedor:
+        provedor = str(container.get("providerID") or container.get("provider") or "").strip()
+    if not modelo:
+        mid = container.get("modelID")
+        if isinstance(mid, str) and mid.strip():
+            modelo = mid.strip()
+
+    return provedor, modelo
+
+
+def _relativizar_caminho(caminho: str, dir_sessao: str) -> str:
+    if not caminho:
+        return ""
+    if dir_sessao:
+        prefixo = dir_sessao.rstrip("/") + "/"
+        if caminho.startswith(prefixo):
+            return caminho[len(prefixo):]
+    return caminho
+
+
+def _extrair_resumo_saida_ferramenta(ferramenta: str, estado: dict[str, Any]) -> str:
+    """Extrai resumo curto do retorno da ferramenta em `state.content` (OpenCode v2.6+)."""
+    conteudos = estado.get("content")
+    textos: list[str] = []
+    if isinstance(conteudos, list):
+        for item in conteudos:
+            if isinstance(item, dict) and isinstance(item.get("text"), str) and item["text"].strip():
+                textos.append(item["text"].strip())
+            elif isinstance(item, str) and item.strip():
+                textos.append(item.strip())
+    elif isinstance(conteudos, str) and conteudos.strip():
+        textos.append(conteudos.strip())
+    elif isinstance(estado.get("output"), str) and estado["output"].strip():
+        textos.append(estado["output"].strip())
+
+    if not textos:
+        return ""
+
+    bruto = "\n".join(textos).strip()
+    meta = estado.get("metadata") if isinstance(estado.get("metadata"), dict) else {}
+    eh_erro = bool(meta.get("error")) or bruto.lower().startswith("error:")
+
+    # Para leitura de arquivo (`read`), mantém apenas a 1ª linha-resumo sem despejar o arquivo inteiro
+    if ferramenta.lower() == "read" and not eh_erro:
+        primeira = bruto.splitlines()[0].strip()
+        return primeira[:240]
+
+    linhas = [ln.rstrip() for ln in bruto.splitlines() if ln.strip()]
+    compacto = " | ".join(linhas[:3])
+    if len(compacto) > 320:
+        compacto = compacto[:317] + "..."
+    return compacto
+
+
+def _formatar_parte_mensagem(parte: dict[str, Any], dir_sessao: str = "") -> str:
+    tipo = str(parte.get("type") or "").strip().lower()
     if tipo == "text":
         return str(parte.get("text") or "").strip()
     if tipo == "reasoning":
         txt = str(parte.get("text") or "").strip()
         return f"[Raciocínio do modelo]\n{txt}" if txt else ""
     if tipo in {"tool", "tool-invocation", "tool_use"}:
-        ferramenta = str(parte.get("tool") or parte.get("name") or "tool")
+        ferramenta = str(parte.get("tool") or parte.get("name") or "tool").strip()
         estado = parte.get("state") if isinstance(parte.get("state"), dict) else {}
-        status = estado.get("status") or parte.get("status") or "executada"
-        entrada = estado.get("input") or parte.get("input") or {}
+        status = str(estado.get("status") or parte.get("status") or "executada").strip()
+        meta = estado.get("metadata") if isinstance(estado.get("metadata"), dict) else {}
+        if meta.get("error") and "erro" not in status.lower():
+            status = f"{status} (erro)"
+
+        entrada = estado.get("input") if isinstance(estado.get("input"), dict) else (
+            parte.get("input") if isinstance(parte.get("input"), dict) else {}
+        )
         resumo_alvo = ""
         if isinstance(entrada, dict):
-            caminho = entrada.get("filePath") or entrada.get("path") or entrada.get("file") or ""
+            caminho = str(entrada.get("filePath") or entrada.get("path") or entrada.get("file") or "").strip()
+            comando = str(entrada.get("command") or entrada.get("code") or "").strip()
             if caminho:
-                resumo_alvo = f" ({caminho})"
-        return f"[Ferramenta OpenCode: {ferramenta}{resumo_alvo} — status: {status}]"
+                resumo_alvo = f" ({_relativizar_caminho(caminho, dir_sessao)})"
+            elif comando:
+                cmd_1l = " ".join(comando.splitlines()).strip()
+                if len(cmd_1l) > 90:
+                    cmd_1l = cmd_1l[:87] + "..."
+                resumo_alvo = f" (`{cmd_1l}`)"
+
+        cabecalho = f"[Ferramenta OpenCode: {ferramenta}{resumo_alvo} — status: {status}]"
+        saida_curta = _extrair_resumo_saida_ferramenta(ferramenta, estado)
+        if saida_curta:
+            saida_limpa = _relativizar_caminho(saida_curta, dir_sessao)
+            return f"{cabecalho}\n  -> {saida_limpa}"
+        return cabecalho
+
     if "text" in parte and isinstance(parte["text"], str):
         return parte["text"].strip()
     return ""
+
+
+def _classificar_papel_mensagem(msg: dict[str, Any], m_info: dict[str, Any]) -> str:
+    bruto = str(
+        m_info.get("role")
+        or msg.get("role")
+        or m_info.get("type")
+        or msg.get("type")
+        or ""
+    ).strip().lower()
+    if bruto in {"user", "human"}:
+        return "user"
+    if bruto in {"assistant", "model", "agent"}:
+        return "assistant"
+    if bruto:
+        return bruto
+    return "assistant"
+
+
+def _extrair_blocos_texto_mensagem(
+    msg: dict[str, Any],
+    m_info: dict[str, Any],
+    dir_sessao: str,
+) -> list[str]:
+    """Extrai partes textuais/ferramentas tanto de `parts` (v1.x) quanto de `content`/`text` (v2.6+)."""
+    lista_partes: list[Any] = []
+    for candidato in (msg.get("parts"), msg.get("content"), m_info.get("parts"), m_info.get("content")):
+        if isinstance(candidato, list) and candidato:
+            lista_partes = candidato
+            break
+
+    textos_msg: list[str] = []
+    if lista_partes:
+        for p in lista_partes:
+            if isinstance(p, dict):
+                trecho = _formatar_parte_mensagem(p, dir_sessao)
+                if trecho:
+                    textos_msg.append(trecho)
+            elif isinstance(p, str) and p.strip():
+                textos_msg.append(p.strip())
+        if textos_msg:
+            return textos_msg
+
+    for campo_plano in (msg.get("text"), m_info.get("text"), msg.get("content"), m_info.get("content")):
+        if isinstance(campo_plano, str) and campo_plano.strip():
+            textos_msg.append(campo_plano.strip())
+            break
+
+    return textos_msg
 
 
 def parsear_export_opencode(caminho_json: Path, indice_tentativa: int) -> dict[str, Any]:
@@ -443,17 +648,18 @@ def parsear_export_opencode(caminho_json: Path, indice_tentativa: int) -> dict[s
     info_sessao = dados.get("info") if isinstance(dados.get("info"), dict) else dados
     mensagens = dados.get("messages") if isinstance(dados.get("messages"), list) else []
 
-    versao_oc = str(info_sessao.get("version") or "").strip()
+    versao_oc = _normalizar_versao_opencode(str(info_sessao.get("version") or ""))
     session_id = str(info_sessao.get("id") or "").strip()
+    dir_sessao = _extrair_diretorio_item_sessao(info_sessao)
 
-    # Agrupa mensagens em turnos iniciados por role == "user"
+    # Agrupa mensagens em turnos iniciados por papel == "user"
     turnos: list[list[dict[str, Any]]] = []
     atual: list[dict[str, Any]] = []
     for msg in mensagens:
         if not isinstance(msg, dict):
             continue
         m_info = msg.get("info") if isinstance(msg.get("info"), dict) else msg
-        papel = str(m_info.get("role") or "").lower()
+        papel = _classificar_papel_mensagem(msg, m_info)
         if papel == "user":
             if atual:
                 turnos.append(atual)
@@ -473,59 +679,69 @@ def parsear_export_opencode(caminho_json: Path, indice_tentativa: int) -> dict[s
         turno_alvo = turnos[idx]
 
     pedido_extraido = ""
-    blocos_transcricao: list[str] = []
     provedor = ""
     modelo = ""
     tempos: list[datetime] = []
+    entradas_renderizadas: list[tuple[str, str]] = []
 
     for msg in turno_alvo:
         m_info = msg.get("info") if isinstance(msg.get("info"), dict) else msg
-        papel = str(m_info.get("role") or "assistant").lower()
+        papel = _classificar_papel_mensagem(msg, m_info)
 
-        # Captura timestamps da mensagem
-        t_obj = m_info.get("time")
+        # Captura timestamps da mensagem (incluindo eventos finais como `idle`)
+        t_obj = m_info.get("time") if isinstance(m_info.get("time"), dict) else msg.get("time")
         if isinstance(t_obj, dict):
-            for chave_t in ("created", "completed", "updated"):
+            for chave_t in ("created", "firstToken", "streamed", "ran", "completed", "updated"):
                 dt = converter_timestamp(t_obj.get(chave_t))
                 if dt:
                     tempos.append(dt)
         else:
             for chave_t in ("createdAt", "timestamp", "time"):
-                dt = converter_timestamp(m_info.get(chave_t))
+                dt = converter_timestamp(m_info.get(chave_t) or msg.get(chave_t))
                 if dt:
                     tempos.append(dt)
 
-        # Captura provedor e modelo informados pelo assistente
+        # Ignora eventos de ciclo de vida sem conteúdo (ex.: type == "idle") na transcrição textual
+        if papel not in {"user", "assistant"}:
+            continue
+
         if papel == "assistant":
-            mod_obj = m_info.get("model")
-            if isinstance(mod_obj, dict):
-                provedor = provedor or str(mod_obj.get("providerID") or "")
-                modelo = modelo or str(mod_obj.get("modelID") or "")
-            provedor = provedor or str(m_info.get("providerID") or "")
-            modelo = modelo or str(m_info.get("modelID") or m_info.get("model") or "")
+            p_msg, m_msg = _extrair_provedor_e_modelo(m_info)
+            if not p_msg and not m_msg and m_info is not msg:
+                p_msg, m_msg = _extrair_provedor_e_modelo(msg)
+            provedor = provedor or p_msg
+            modelo = modelo or m_msg
 
-        partes = msg.get("parts") if isinstance(msg.get("parts"), list) else []
-        textos_msg: list[str] = []
-        if partes:
-            for p in partes:
-                if isinstance(p, dict):
-                    trecho = _formatar_parte_mensagem(p)
-                    if trecho:
-                        textos_msg.append(trecho)
-        else:
-            conteudo_plano = msg.get("content") or m_info.get("content") or ""
-            if isinstance(conteudo_plano, str) and conteudo_plano.strip():
-                textos_msg.append(conteudo_plano.strip())
-
+        textos_msg = _extrair_blocos_texto_mensagem(msg, m_info, dir_sessao)
         corpo_msg = "\n\n".join(textos_msg).strip()
-        if papel == "user" and not pedido_extraido:
+        if papel == "user" and not pedido_extraido and corpo_msg:
             pedido_extraido = corpo_msg
         if corpo_msg:
-            rotulo = "USUÁRIO" if papel == "user" else "ASSISTENTE (OPENCODE)"
-            blocos_transcricao.append(f"--- [{rotulo}] ---\n{corpo_msg}")
+            entradas_renderizadas.append((papel, corpo_msg))
+
+    # Fallback para provedor e modelo registrados no cabeçalho `info` da sessão (OpenCode v2.6+)
+    if not provedor or not modelo:
+        p_ses, m_ses = _extrair_provedor_e_modelo(info_sessao)
+        provedor = provedor or p_ses
+        modelo = modelo or m_ses
+
+    qtd_assistente = sum(1 for papel, _ in entradas_renderizadas if papel == "assistant")
+    passo_assistente = 0
+    blocos_transcricao: list[str] = []
+    for papel, corpo_msg in entradas_renderizadas:
+        if papel == "user":
+            rotulo = "USUÁRIO"
+        else:
+            passo_assistente += 1
+            rotulo = (
+                f"ASSISTENTE (OPENCODE) — Etapa {passo_assistente}"
+                if qtd_assistente > 1
+                else "ASSISTENTE (OPENCODE)"
+            )
+        blocos_transcricao.append(f"--- [{rotulo}] ---\n{corpo_msg}")
 
     if not tempos and isinstance(info_sessao.get("time"), dict):
-        for chave_t in ("created", "updated"):
+        for chave_t in ("created", "updated", "busy", "idle"):
             dt = converter_timestamp(info_sessao["time"].get(chave_t))
             if dt:
                 tempos.append(dt)
@@ -780,6 +996,10 @@ def renderizar_markdown_registro(reg: dict[str, Any]) -> str:
     ini_txt = reg.get("hora_inicio") or "HH:MM"
     fim_txt = reg.get("hora_fim") or "HH:MM"
 
+    versao_oc_limpa = _normalizar_versao_opencode(str(reg.get("versao_opencode") or "")) or str(
+        reg.get("versao_opencode") or "Não identificada"
+    )
+
     # Seção 4 — Tabela S1–S6 + Bandit
     s4 = reg["decisao_executar"]
     linhas_criterios: list[str] = []
@@ -859,7 +1079,7 @@ def renderizar_markdown_registro(reg: dict[str, Any]) -> str:
 - **Integrante responsável:** `{reg['integrante_responsavel']}`
 - **Data:** `{reg['data']}`
 - **Tempo da tentativa:** início `{ini_txt}` | fim `{fim_txt}` | duração `{dur_txt}`
-- **Ferramenta e versão:** `OpenCode — {reg['versao_opencode']}`
+- **Ferramenta e versão:** `OpenCode — {versao_oc_limpa}`
 - **Provedor de acesso:** `{reg['provedor_acesso']}`
 - **Modelo selecionado / informado pela ferramenta:** `{reg['modelo_informado']}`
 - **ID da sessão no OpenCode:** `{reg.get('opencode_session_id') or 'Não informado'}`
@@ -1053,7 +1273,9 @@ def comando_capturar(args: argparse.Namespace) -> int:
     hora_fim = args.fim or meta_oc.get("hora_fim") or agora.strftime("%H:%M")
     duracao = args.duracao if args.duracao is not None else meta_oc.get("duracao_min")
 
-    versao_oc = args.versao_opencode or meta_oc.get("versao_opencode") or obter_versao_opencode_cli()
+    versao_oc = _normalizar_versao_opencode(
+        args.versao_opencode or meta_oc.get("versao_opencode") or ""
+    ) or obter_versao_opencode_cli()
     provedor = args.provedor or meta_oc.get("provedor") or "DeepSeek / Provedor configurado no OpenCode"
     modelo = args.modelo or meta_oc.get("modelo") or modelo_cfg
 
@@ -1489,6 +1711,63 @@ def comando_finalizar(args: argparse.Namespace) -> int:
     return 0
 
 
+def comando_reprocessar(args: argparse.Namespace) -> int:
+    """Reextrai transcrição, modelo e metadados a partir do `*_opencode_raw.json` preservando revisão e testes."""
+    raiz = raiz_repositorio()
+    tarefa, _, num_tentativa = parsear_id_tentativa(args.id)
+    id_tent = args.id.strip().upper()
+    pasta = raiz / "pesquisa" / "corpus" / tarefa
+
+    arq_json = pasta / f"{id_tent}.json"
+    if not arq_json.is_file():
+        print(f"Erro: registro {arq_json.relative_to(raiz)} não encontrado.", file=sys.stderr)
+        return 1
+
+    arq_raw = Path(args.export_json).resolve() if args.export_json else (pasta / f"{id_tent}_opencode_raw.json")
+    if not arq_raw.is_file():
+        print(f"Erro: export bruto do OpenCode não encontrado em {arq_raw}.", file=sys.stderr)
+        return 1
+
+    reg = json.loads(arq_json.read_text(encoding="utf-8"))
+    meta_oc = parsear_export_opencode(arq_raw, num_tentativa)
+
+    if meta_oc.get("transcricao"):
+        reg["transcricao_sessao"] = meta_oc["transcricao"]
+    if meta_oc.get("pedido") and (
+        not reg.get("pedido_enviado") or str(reg.get("pedido_enviado", "")).startswith("[Descrever")
+    ):
+        reg["pedido_enviado"] = meta_oc["pedido"]
+    if meta_oc.get("provedor"):
+        reg["provedor_acesso"] = meta_oc["provedor"]
+    if meta_oc.get("modelo"):
+        reg["modelo_informado"] = meta_oc["modelo"]
+    if meta_oc.get("session_id"):
+        reg["opencode_session_id"] = meta_oc["session_id"]
+
+    versao_atual = _normalizar_versao_opencode(str(reg.get("versao_opencode") or ""))
+    if meta_oc.get("versao_opencode"):
+        reg["versao_opencode"] = meta_oc["versao_opencode"]
+    elif versao_atual:
+        reg["versao_opencode"] = versao_atual
+
+    if args.atualizar_tempos:
+        if meta_oc.get("data"):
+            reg["data"] = meta_oc["data"]
+        if meta_oc.get("hora_inicio"):
+            reg["hora_inicio"] = meta_oc["hora_inicio"]
+        if meta_oc.get("hora_fim"):
+            reg["hora_fim"] = meta_oc["hora_fim"]
+        if meta_oc.get("duracao_min") is not None:
+            reg["duracao_min"] = meta_oc["duracao_min"]
+
+    arq_md, arq_json_salvo = salvar_par_registro(raiz, reg)
+    print(f"[OK] Registro {id_tent} reprocessado a partir de {arq_raw.name}:")
+    print(f"  - Markdown atualizado: {arq_md.relative_to(raiz)}")
+    print(f"  - Metadados JSON:      {arq_json_salvo.relative_to(raiz)}")
+    print(f"  - Provedor / Modelo:   {reg['provedor_acesso']} / {reg['modelo_informado']}")
+    return 0
+
+
 def comando_listar(_args: argparse.Namespace) -> int:
     raiz = raiz_repositorio()
     pasta_corpus = raiz / "pesquisa" / "corpus"
@@ -1592,6 +1871,20 @@ def construir_parser() -> argparse.ArgumentParser:
         help="Executa sem prompts interativos usando os argumentos passados e padrões seguros.",
     )
     p_fin.set_defaults(func=comando_finalizar)
+
+    # Subcomando: reprocessar
+    p_rep = sub.add_parser(
+        "reprocessar",
+        help="Reextrai transcrição e metadados a partir do JSON bruto do OpenCode preservando revisão e testes.",
+    )
+    p_rep.add_argument("--id", required=True, help="ID da tentativa a reprocessar (ex.: ENS-S01-T01).")
+    p_rep.add_argument("--export-json", help="Caminho alternativo do JSON bruto exportado pelo OpenCode.")
+    p_rep.add_argument(
+        "--atualizar-tempos",
+        action="store_true",
+        help="Recalcula data, hora_inicio, hora_fim e duracao_min a partir do JSON bruto.",
+    )
+    p_rep.set_defaults(func=comando_reprocessar)
 
     # Subcomando: listar
     p_lst = sub.add_parser("listar", help="Lista todas as tentativas capturadas/finalizadas em pesquisa/corpus/.")

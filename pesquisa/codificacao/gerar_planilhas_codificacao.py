@@ -276,7 +276,7 @@ def gravar_planilha(
 
     caminho_csv.parent.mkdir(parents=True, exist_ok=True)
     with caminho_csv.open("w", encoding="utf-8", newline="") as arq:
-        escritor = csv.DictWriter(arq, fieldnames=COLUNAS_PLANILHA)
+        escritor = csv.DictWriter(arq, fieldnames=COLUNAS_PLANILHA, lineterminator="\n")
         escritor.writeheader()
         for base in unidades:
             linha = dict(base)

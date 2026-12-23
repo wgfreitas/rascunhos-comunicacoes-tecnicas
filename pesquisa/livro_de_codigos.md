@@ -2,8 +2,8 @@
 
 - **Projeto:** Codificação assistida por IA generativa no desenvolvimento de um protótipo para padronização de comunicações técnicas
 - **Autores:** Daniel Moreira Cardoso, Maria Eduarda Silva Borba e Wagner Luís Cardozo Gomes de Freitas
-- **Versão:** `v0.2 — Pré-piloto (arquitetura FastAPI + Interface Web + OpenCode)` *(atualizar para `v1.0 — Congelada` após calibração no piloto do Stage 2)*
-- **Data:** `2026-12-17`
+- **Versão:** `v1.0 — Congelada (arquitetura FastAPI + Interface Web + OpenCode)` 
+- **Data:** `2026-12-21`
 - **Referências metodológicas:** Bardin (2016); Oliveira (2008); Sampaio e Lycarião (2021).
 
 ---
